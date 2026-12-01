@@ -7,10 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:local": "vite --mode local-demo",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:seed": "node supabase/seed/demo-seed.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
+    "heic-to": "^1.6.7",
     "html2pdf.js": "^0.14.0",
     "idb": "^8.0.3",
     "jszip": "^3.10.1",

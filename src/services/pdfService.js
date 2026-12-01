@@ -4,6 +4,7 @@
  */
 import { EQUIPMENT_MODULES } from '../constants/equipmentModules'
 import { uploadReportPDF, getReportPdfUrl, getAllReports, getReport, getPublicBranding, getUserRelatedReports, clearReportCachedPdf, getPhotoUrl } from './supabaseDB'
+import { downscaleToJpegDataUrl } from '../utils/imageResize'
 import { logError } from '../utils/logger'
 import logoUrl from '../assets/brand/logo.png'
 
@@ -464,6 +465,14 @@ function buildReportHTML(report, branding) {
   </div>
 </div>
 
+${report.service_type ? `
+<div class="section">
+  <h3>Tipo de Servicio</h3>
+  <table>
+    <tr><th>Tipo de Servicio</th><td style="color:${serviceColor};font-weight:700">${fmt(serviceLabel)}</td></tr>
+  </table>
+</div>` : ''}
+
 ${eventSection}
 <div class="section">
   <h3>Información del Cliente</h3>
@@ -578,11 +587,31 @@ async function prepareReportForPDF(report) {
   if (prepared.photos?.length) {
     prepared.photos = await Promise.all(prepared.photos.map(async (p) => {
       const url = await getPhotoUrl(p.storage_path)
-      const dataUrl = url ? await imageUrlToBase64(url) : null
+      const dataUrl = url ? await photoUrlToThumbnailDataUrl(url) : null
       return { ...p, dataUrl }
     }))
   }
   return prepared
+}
+
+// Photos are stored at full camera resolution (an iPad/phone shot is ~12MP,
+// several MB). Embedding those raw as data: URLs made html2canvas blow
+// through its image-load timeout / iOS Safari's canvas memory limits, so on
+// tablets the PDF came out with the photo frames drawn but every image
+// blank. They only ever render at 140px (x1.5 html2canvas scale), so
+// downscale each one to a small JPEG first -- also keeps the PDF small.
+const PDF_PHOTO_MAX_PX = 800
+
+async function photoUrlToThumbnailDataUrl(url) {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Fetch failed: ${response.status}`)
+    const blob = await response.blob()
+    return await downscaleToJpegDataUrl(blob, PDF_PHOTO_MAX_PX)
+  } catch (err) {
+    logError('pdfService.photoUrlToThumbnailDataUrl', err)
+    return null
+  }
 }
 
 // ─── DOWNLOAD PDF ─────────────────────────────────────────────────────────────
@@ -803,7 +832,7 @@ export async function getReportPDFBlob(report) {
       // headless Chrome (software rendering), only on real hardware --
       // 1.5 cuts the rasterized pixel count by ~44% ((1.5/2)^2) as a
       // trade-off against that, still noticeably sharper than 1x.
-      html2canvas: { scale: 1.5, useCORS: true },
+      html2canvas: { scale: 1.5, useCORS: true, imageTimeout: 30000 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
       // 'avoid-all' checks every element's own bounding box against the
       // page boundary and forces a break before it rather than splitting
