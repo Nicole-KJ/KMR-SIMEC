@@ -5,6 +5,7 @@
  */
 import { supabase } from '../lib/supabase'
 import { withRetry } from '../utils/retry'
+import { compressPhotoForUpload } from '../utils/imageResize'
 
 // event: only the fields ReportDetail.jsx's linked-event card/header need
 // to display -- not a full service_events row. Embeds as null if event_id
@@ -462,10 +463,13 @@ async function uploadReportPhotos(reportId, photos, onProgress) {
   const toUpload = photos.filter(p => p.file)
   let done = 0
   for (const photo of toUpload) {
-    const ext = photo.file.name?.split('.').pop() || 'jpg'
+    const body = await compressPhotoForUpload(photo.file)
+    const compressed = body !== photo.file
+    const ext = compressed ? 'jpg' : (photo.file.name?.split('.').pop() || 'jpg')
     const path = `${reportId}/${crypto.randomUUID()}.${ext}`
 
-    const { error: uploadErr } = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo.file)
+    const { error: uploadErr } = await supabase.storage.from(PHOTO_BUCKET)
+      .upload(path, body, compressed ? { contentType: 'image/jpeg' } : undefined)
     if (uploadErr) throw uploadErr
 
     const { error: insertErr } = await supabase

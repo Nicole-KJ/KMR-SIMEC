@@ -6,6 +6,35 @@ import { getPublicBranding } from '../services/supabaseDB'
 import { logError } from '../utils/logger'
 import logo from '../assets/brand/logo.png'
 
+// Map Supabase auth errors to a message that tells the user what actually
+// went wrong. Previously every failure said "wrong email or password" --
+// including the whole project being restricted for exceeding its storage
+// quota (HTTP 402), which sent people chasing a password problem that
+// didn't exist.
+function loginErrorMessage(err) {
+  const code = err?.code
+  const status = err?.status
+  if (code === 'invalid_credentials' || status === 400) {
+    return 'Correo o contraseña incorrectos. Verifica tus datos.'
+  }
+  if (code === 'email_not_confirmed') {
+    return 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada.'
+  }
+  if (code === 'user_banned') {
+    return 'Esta cuenta está deshabilitada. Contacta al administrador.'
+  }
+  if (status === 429 || code === 'over_request_rate_limit') {
+    return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+  }
+  if (status === 402 || status === 503 || (status >= 500 && status < 600)) {
+    return 'El servicio no está disponible en este momento. Contacta al administrador del sistema.'
+  }
+  if (!status || err?.name === 'AuthRetryableFetchError') {
+    return 'No se pudo conectar con el servidor. Revisa tu conexión a internet.'
+  }
+  return 'No se pudo iniciar sesión. Inténtalo de nuevo o contacta al administrador.'
+}
+
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,7 +68,8 @@ export default function Login() {
       const target = from ? `${from.pathname}${from.search || ''}` : '/dashboard'
       navigate(target, { replace: true, state: { fromLogin: true } })
     } catch (err) {
-      setError('Correo o contraseña incorrectos. Verifica tus datos.')
+      logError('Login.handleSubmit', err)
+      setError(loginErrorMessage(err))
     } finally {
       setLoading(false)
     }

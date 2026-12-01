@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { downloadReportPDF, regenerateReportPDF } from '../services/pdfService'
 import { sendReportByEmail } from '../services/emailService'
 import { EQUIPMENT_MODULES } from '../constants/equipmentModules'
+import { SERVICE_TYPES, VARIOS_SERVICE_TYPE } from '../constants/serviceTypes'
 import { STATUS_LABELS as EVENT_STATUS_LABELS } from '../constants/eventStatus'
 import { MeasurementItem, ChecklistItem } from '../components/EquipmentGeneric/shared'
 import GenericModuleDetail from '../components/EquipmentGeneric/GenericModuleDetail'
@@ -400,6 +401,21 @@ export default function ReportDetail() {
 
       {/* Report content */}
       <div className="report-detail-grid" style={{ display:'grid', gap:20 }}>
+
+        {/* Service type -- chosen in NewReport's Tipo de Servicio picker;
+            mirrors the "Tipo de Servicio" section at the top of the PDF. */}
+        {report.service_type && (() => {
+          const st = [...SERVICE_TYPES, VARIOS_SERVICE_TYPE].find(s => s.id === report.service_type)
+          return (
+            <div className="card" style={{ gridColumn:'1 / -1' }}>
+              <p className="section-tag">Tipo de Servicio</p>
+              <div style={{ display:'inline-flex', alignItems:'center', gap:10, padding:'10px 18px', background:'var(--clr-bg)', border:`1px solid ${st?.color ?? 'var(--clr-border)'}`, borderRadius:'var(--radius-md)', fontSize:15, fontWeight:700, color: st?.color ?? 'var(--clr-text)' }}>
+                {st?.icon && <span>{st.icon}</span>}
+                {st?.label ?? report.service_type}
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Linked event -- an event can have more than one report linked to
             it, so this doesn't imply exclusivity in either direction. Only
