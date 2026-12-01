@@ -19,7 +19,7 @@ const FREE_PLAN_STORAGE_BYTES = 1024 * 1024 * 1024
 const FREE_PLAN_DATABASE_BYTES = 500 * 1024 * 1024
 
 const BUCKET_LABELS = {
-  'report-photos': 'Fotos de reportes',
+  'report-photos': 'Fotos en reportes',
   'report-pdfs': 'PDFs de reportes',
   signatures: 'Firmas',
   'equipment-files': 'Archivos de equipos',
@@ -29,14 +29,20 @@ const BUCKET_LABELS = {
 
 const TABLE_LABELS = {
   service_reports: 'Reportes',
-  report_photos: 'Fotos de reportes (registros)',
+  report_photos: 'Fotos en reportes (registros)',
   report_parts: 'Repuestos de reportes',
   report_technicians: 'Técnicos de reportes',
   service_events: 'Eventos',
+  event_technicians: 'Técnicos de eventos',
   profiles: 'Usuarios',
   company_settings: 'Configuración de la empresa',
-  clients: 'Clientes',
 }
+
+// Tables that exist in the schema but the app no longer reads or writes.
+// `clients` (001) was never wired up -- the Clientes page builds its list
+// from the client names on reports (useClientsDirectory) -- so its row
+// count was always 0 and read as "there are no clients".
+const HIDDEN_TABLES = new Set(['clients'])
 
 function formatBytes(bytes) {
   if (!bytes) return '0 KB'
@@ -470,7 +476,7 @@ export default function AppCustomization() {
             />
             <UsageBreakdownList
               emptyMessage="No hay datos todavía."
-              items={(dbTableSizes ?? []).map(t => ({
+              items={(dbTableSizes ?? []).filter(t => !HIDDEN_TABLES.has(t.table_name)).map(t => ({
                 key: t.table_name, label: TABLE_LABELS[t.table_name] ?? t.table_name,
                 count: Number(t.row_count), bytes: Number(t.table_bytes),
               }))}
