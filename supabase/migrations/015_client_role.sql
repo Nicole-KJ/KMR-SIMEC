@@ -1,6 +1,6 @@
 
 
-hnmnmn-- ============================================================
+-- ============================================================
 --  SIMEC Service Reports – "Cliente" role
 --  A client can log in and see only reports where they're the client.
 --  Linked via service_reports.client_user_id (nullable — reports without
