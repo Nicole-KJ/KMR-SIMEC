@@ -5,6 +5,7 @@ import { ArrowLeft, PenLine, Share2, Download, Mail, CheckCircle, Loader, Pencil
 import { getReport, getPhotoUrl, getEquipmentFileUrl, deleteReport, formatDate } from '../services/supabaseDB'
 import { useAuth } from '../contexts/AuthContext'
 import { downloadReportPDF, regenerateReportPDF } from '../services/pdfService'
+import { isStaleChunkError } from '../utils/lazyImport'
 import { sendReportByEmail } from '../services/emailService'
 import { EQUIPMENT_MODULES } from '../constants/equipmentModules'
 import { SERVICE_TYPES, VARIOS_SERVICE_TYPE } from '../constants/serviceTypes'
@@ -194,6 +195,9 @@ export default function ReportDetail() {
       }
     } catch (err) {
       logError('ReportDetail.handleDownloadPDF', err)
+      // Tab predates the latest deploy -- nothing unsaved on this page, so
+      // reload to pick up the current build; the user just clicks again.
+      if (isStaleChunkError(err)) { window.location.reload(); return }
       showToast('Error generando PDF: ' + (err.message ?? err))
     } finally {
       setPdfLoading(false)
@@ -208,6 +212,9 @@ export default function ReportDetail() {
       showToast('PDF regenerado.', 'success')
     } catch (err) {
       logError('ReportDetail.handleRegenerateCachedPDF', err)
+      // Tab predates the latest deploy -- nothing unsaved on this page, so
+      // reload to pick up the current build; the user just clicks again.
+      if (isStaleChunkError(err)) { window.location.reload(); return }
       showToast('Error al regenerar el PDF: ' + (err.message ?? err))
     } finally {
       setRegeneratingPdf(false)
