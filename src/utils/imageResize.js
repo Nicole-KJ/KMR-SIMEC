@@ -1,3 +1,5 @@
+import { lazyImport } from './lazyImport'
+
 // Client-side image downscaling (canvas based).
 //
 // Phone/tablet camera photos are ~12MP and several MB each. Stored raw they
@@ -37,7 +39,7 @@ async function loadImageSource(blob) {
     // Chrome/Edge/Firefox/Android need a WASM decoder -- loaded lazily so
     // it never weighs on normal page loads. Also tried when the type is
     // unknown (e.g. application/octet-stream from storage).
-    const { heicTo, isHeic } = await import('heic-to')
+    const { heicTo, isHeic } = await lazyImport(() => import('heic-to'))
     if (!looksLikeHeic(blob) && !(await isHeic(blob))) throw err
     return await heicTo({ blob, type: 'bitmap' })
   }

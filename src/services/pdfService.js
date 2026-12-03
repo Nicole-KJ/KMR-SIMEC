@@ -6,11 +6,12 @@ import { EQUIPMENT_MODULES } from '../constants/equipmentModules'
 import { uploadReportPDF, getReportPdfUrl, getAllReports, getReport, getPublicBranding, getUserRelatedReports, clearReportCachedPdf, getPhotoUrl } from './supabaseDB'
 import { downscaleToJpegDataUrl } from '../utils/imageResize'
 import { logError } from '../utils/logger'
+import { lazyImport, isStaleChunkError } from '../utils/lazyImport'
 import logoUrl from '../assets/brand/logo.png'
 
 // Dynamically import html2pdf to avoid SSR issues
 async function getHtml2pdf() {
-  const mod = await import('html2pdf.js')
+  const mod = await lazyImport(() => import('html2pdf.js'))
   return mod.default
 }
 
@@ -609,6 +610,9 @@ async function photoUrlToThumbnailDataUrl(url) {
     const blob = await response.blob()
     return await downscaleToJpegDataUrl(blob, PDF_PHOTO_MAX_PX)
   } catch (err) {
+    // A stale HEIC-decoder chunk isn't a bad photo -- dropping it would
+    // produce (and cache) a PDF missing photos. Fail the PDF instead.
+    if (isStaleChunkError(err)) throw err
     logError('pdfService.photoUrlToThumbnailDataUrl', err)
     return null
   }
@@ -719,7 +723,7 @@ export async function downloadReportsPDFs(summaries, zipLabel, onProgress) {
   if (built.length === 1) {
     triggerBrowserDownload(built[0].blob, built[0].filename)
   } else if (built.length > 1) {
-    const { default: JSZip } = await import('jszip')
+    const { default: JSZip } = await lazyImport(() => import('jszip'))
     const zip = new JSZip()
     for (const { filename, blob } of built) zip.file(filename, blob)
     const zipBlob = await zip.generateAsync({ type: 'blob' })
